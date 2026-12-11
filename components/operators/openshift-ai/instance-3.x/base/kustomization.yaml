@@ -8,4 +8,3 @@ resources:
   - data-science-gatewayclass.yaml
   - datasciencecluster.yaml
   - dsc-init.yaml
-  - odhdashboardconfig.yaml
