@@ -6,9 +6,8 @@ Red Hat OpenShift AI 2.x — on a freshly-provisioned Red Hat Demo Platform
 (`tenants/<name>/`) and its entry in `patch-configs-list.yaml` once the
 platform is verified healthy.
 
-The procedure uses GitOps (ArgoCD) throughout. Only the GPU MachineSet is
-applied imperatively, since it requires the per-cluster `${CLUSTER_ID}` and
-`${AMI_ID}` to be substituted at apply time.
+The procedure uses GitOps (ArgoCD) to install the platform and create the GPU
+MachineSet. The plain worker pool is scaled manually before bootstrapping.
 
 ## Prerequisites
 
@@ -48,13 +47,12 @@ applied imperatively, since it requires the per-cluster `${CLUSTER_ID}` and
 | Stage | Description | Wall time | Active work |
 |---|---|---|---|
 | 1 | Capture cluster context | 2 min | 2 min |
-| 2 | Scale workers, provision GPU nodes | 20 min | 3 min |
+| 2 | Scale plain workers | 20 min | 3 min |
 | 3 | Bootstrap GitOps | 5 min | 2 min |
 | 4 | Wait for platform stack | 10–15 min | passive |
 | **Total** | | **~35–40 min** | **~6 min** |
 
-Stages 2 and 3–4 run in parallel — GPU nodes provision in the background
-while the platform stack converges.
+GPU nodes provision after GitOps starts, while the platform stack converges.
 
 ---
 
@@ -67,16 +65,12 @@ while the platform stack converges.
    oc cluster-info | head -1
    ```
 
-2. Capture the cluster infrastructure ID, worker AMI ID, and AZ into shell
-   variables. All three are required in Stage 2:
+2. Capture the cluster infrastructure ID and worker AZ into shell variables
+   for scaling the plain worker pool and troubleshooting:
 
    ```bash
    export CLUSTER_ID=$(oc get infrastructure cluster -o jsonpath='{.status.infrastructureName}')
    echo "Cluster ID: ${CLUSTER_ID}"
-
-   export AMI_ID=$(oc get machineset -n openshift-machine-api \
-     -o jsonpath='{.items[0].spec.template.spec.providerSpec.value.ami.id}')
-   echo "AMI ID: ${AMI_ID}"
 
    export AZ=$(oc get machineset -n openshift-machine-api \
      -o jsonpath='{.items[0].spec.template.spec.providerSpec.value.placement.availabilityZone}')
@@ -84,7 +78,7 @@ while the platform stack converges.
    ```
 
    > **Note.** Keep this terminal session open through the rest of the
-   > procedure. If you open a new terminal, re-run all three export
+   > procedure. If you open a new terminal, re-run both export
    > commands.
 
 3. Verify worker nodes are present and Ready:
@@ -95,11 +89,19 @@ while the platform stack converges.
 
    Expected: at least 3 worker nodes with `STATUS: Ready`.
 
-## Stage 2: Size the worker pool and provision GPU nodes
+## Stage 2: Size the worker pool
 
-Adds a fourth plain worker for the platform stack, then applies the
-MachineSet for GPU-enabled workers (`g6e.2xlarge`, NVIDIA L40S, 48GB VRAM
-each) for AI workloads.
+Add a fourth plain worker for the platform stack. After bootstrapping, the RHDP
+GPU operator application runs a job that uses the MachineSet template to
+provision three `g6e.2xlarge` GPU workers (NVIDIA L40S, 48GB VRAM each).
+The job does not create MachineAutoscalers or run the upstream AWS MachineSet
+job.
+
+The job leaves an existing matching GPU MachineSet unchanged and fails if it
+differs from the template or a GPU MachineSet exists in another zone. Resolve
+any differences before retrying the application sync. On an existing cluster,
+check for any previously deployed upstream AWS MachineSet job: removing it
+from Git does not delete it or any MachineAutoscalers it created.
 
 > **Confirmed on a real run**: RHDP's three base worker nodes do not have
 > headroom for the platform stack. Roughly 5.5 CPU of pod requests
@@ -131,35 +133,6 @@ each) for AI workloads.
 
    > If pods still sit `Pending` at Stage 4, scale to 5 and re-check — 4 is
    > the minimum that fit the workload above, with little headroom.
-
-2. Substitute the cluster ID into the MachineSet template and apply:
-
-   ```bash
-   envsubst < clusters/overlays/sovereign-ai-rhdp-2x/machinesets/g6e-machineset.yaml \
-     | oc apply -f -
-   ```
-
-3. Watch the MachineSet provision the nodes (background, 10–15 minutes):
-
-   ```bash
-   oc get machinesets -n openshift-machine-api -w
-   ```
-
-   Wait until the new MachineSet shows `AVAILABLE` and `READY` both equal
-   to the replica count (3 for the research workload — orchestrator,
-   intent+researcher, summary). Press `Ctrl+C` to exit.
-
-4. Verify the GPU nodes are Ready and tainted:
-
-   ```bash
-   oc get nodes -l node-role.kubernetes.io/gpu='' \
-     -o custom-columns=NAME:.metadata.name,STATUS:.status.conditions[-1].type,TAINTS:.spec.taints[*].key
-   ```
-
-   Expected: all nodes `Ready`, each carrying the `nvidia.com/gpu` taint.
-   **Leave the taint in place** — it stays for the life of the cluster.
-   AI workloads tolerate it explicitly; the platform stack runs on the
-   plain workers from step 1 instead.
 
 ## Stage 3: Bootstrap GitOps
 
@@ -257,7 +230,26 @@ Operator, and Red Hat OpenShift AI (RHOAI) 2.x.
    >   --type merge -p '{"operation":{"initiatedBy":{"username":"admin"},"sync":{"syncStrategy":{"hook":{}}}}}'
    > ```
 
-2. Verify NFD applied GPU labels and the nodes are schedulable:
+2. Watch the GPU MachineSet provision three nodes (typically 10–15 minutes):
+
+   ```bash
+   oc get machinesets -n openshift-machine-api -w
+   ```
+
+   Wait until the GPU MachineSet shows `AVAILABLE` and `READY` both equal to
+   3. If the job fails, inspect it with
+   `oc logs -n nvidia-gpu-operator job/job-rhdp-gpu-machineset`.
+
+   Verify the GPU nodes are Ready and tainted:
+
+   ```bash
+   oc get nodes -l node-role.kubernetes.io/gpu='' \
+     -o custom-columns=NAME:.metadata.name,STATUS:.status.conditions[-1].type,TAINTS:.spec.taints[*].key
+   ```
+
+   Leave the `nvidia.com/gpu` taint in place; AI workloads tolerate it.
+
+3. Verify NFD applied GPU labels and the nodes are schedulable:
 
    ```bash
    oc get nodes -l nvidia.com/gpu.present=true \
@@ -267,13 +259,13 @@ Operator, and Red Hat OpenShift AI (RHOAI) 2.x.
    Expected: `SCHEDULABLE: <none>`. If `true`, see the **GPU node is
    cordoned** entry in Troubleshooting.
 
-3. Verify GPU Operator driver pods are Running:
+4. Verify GPU Operator driver pods are Running:
 
    ```bash
    oc get pods -n nvidia-gpu-operator -l app.kubernetes.io/component=nvidia-driver -o wide
    ```
 
-4. Verify the driver is loaded:
+5. Verify the driver is loaded:
 
    ```bash
    GPU_POD=$(oc get pods -n nvidia-gpu-operator -l app.kubernetes.io/component=nvidia-driver -o name | head -1)
@@ -282,7 +274,7 @@ Operator, and Red Hat OpenShift AI (RHOAI) 2.x.
 
    Expected: an `nvidia-smi` table showing NVIDIA L40S, 48GB VRAM.
 
-5. Verify RHOAI is Ready:
+6. Verify RHOAI is Ready:
 
    ```bash
    oc get datasciencecluster -A
@@ -291,7 +283,7 @@ Operator, and Red Hat OpenShift AI (RHOAI) 2.x.
    Expected: `READY: True` (columns are `NAME`/`READY`/`REASON`, not
    `Phase`).
 
-6. Confirm nothing is stuck `Pending` — this is what tells you the worker
+7. Confirm nothing is stuck `Pending` — this is what tells you the worker
    pool from Stage 2 step 1 is actually big enough:
 
    ```bash
