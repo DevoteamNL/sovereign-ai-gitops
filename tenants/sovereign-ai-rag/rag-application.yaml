@@ -32,6 +32,17 @@ spec:
                 - key: nvidia.com/gpu
                   effect: NoSchedule
                   operator: Exists
+        configure-pipeline:
+          pipelineStorage:
+            externalStorage:
+              region: us-east-1
+  # The S4 credentials are generated randomly at render time. Ignore them so they are
+  # created once and never rotated by a sync (S4 and the DSPA would fall out of step).
+  ignoreDifferences:
+    - kind: Secret
+      name: aws-compatible-storage-credentials
+      jsonPointers:
+        - /data
   syncPolicy:
     automated:
       prune: false
@@ -39,6 +50,8 @@ spec:
     syncOptions:
       - SkipDryRunOnMissingResource=true
       - CreateNamespace=true
+      # Required so ignoreDifferences also applies during sync, not just the diff.
+      - RespectIgnoreDifferences=true
     retry:
       limit: 5
       backoff:

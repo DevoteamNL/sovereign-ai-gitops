@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: job-rhdp-gpu-machineset
+  namespace: nvidia-gpu-operator
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      serviceAccountName: job-rhdp-gpu-machineset
+      restartPolicy: Never
+      containers:
+        - name: provision
+          image: registry.redhat.io/openshift4/ose-cli-rhel9
+          command:
+            - /bin/bash
+            - /scripts/job.sh
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: job-rhdp-gpu-machineset
