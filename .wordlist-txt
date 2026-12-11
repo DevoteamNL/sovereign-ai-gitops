@@ -26,6 +26,7 @@ CRDs
 CUDA
 CheCluster
 CloudEvents
+CloudNativePG
 ClusterIssuer
 ClusterRole
 ClusterRoleBinding
@@ -56,14 +57,17 @@ Elasticsearch
 Elyra
 Eval
 Eventing
+ExternalSecret
 FullAccess
 GPUs
 GatewayClass
+Gaudi
 GenAI
 Gi
 GitOps
 Gitea
 HTPasswd
+HashiCorp
 Hashicorp
 HuggingFace
 IAM
@@ -78,6 +82,7 @@ Infiniband
 Istio
 Jaeger
 Jenkins
+JobSet
 Jupyter
 KServe
 Kafka
@@ -93,12 +98,14 @@ Kueue
 Kyverno
 LDAP
 LLM
+LLMInferenceServices
 LM
 LVM
 Lifecycle
 LlamaStack
 Logstash
 MLOps
+MLflow
 MTA
 MaaS
 MachineConfig
@@ -118,6 +125,7 @@ OADP
 OAuth
 OCSInitialization
 ODH
+OGX
 OLM
 ONNX
 OSSM
@@ -138,7 +146,9 @@ Querier
 RBAC
 README
 RHACM
+RHCL
 RHOAI
+ROCm
 RawDeployments
 Rebasing
 RoleBinding
@@ -152,6 +162,7 @@ SaaS
 Sagemaker
 SealedSecret
 SecretManager
+SecretStore
 SecureCluster
 Service
 ServiceMesh
@@ -159,6 +170,7 @@ ServingRuntime
 Skupper
 SonarQube
 SpringBoot
+Spyre
 Stackrox
 StorageClass
 StorageCluster
@@ -183,9 +195,12 @@ XAI
 Zipkin
 ack
 acm
+agentic
 ai
+aigateway
 aipipelines
 aiservices
+amd
 amq
 anythingllm
 api
@@ -202,6 +217,7 @@ arn
 auth
 authorino
 autocompletion
+autoscaling
 aws
 backend
 backticks
@@ -213,8 +229,10 @@ checluster
 cicd
 cli
 cloner
+cloudnative
 clusterissuer
 clusterrolebinding
+cnpg
 composable
 config
 configmap
@@ -245,6 +263,7 @@ eus
 eventing
 explainability
 finalizer
+gaudi
 generatorOptions
 github
 githubusercontent
@@ -301,6 +320,7 @@ microservice
 microservices
 mig
 minio
+mlflow
 modelregistry
 na
 namespace
@@ -318,6 +338,7 @@ oc
 ocp
 ocs
 odf
+ogx
 olm
 openAPI
 opendatahub
@@ -337,6 +358,7 @@ prometheus
 provisioner
 psql
 pvc
+queueing
 rawdeployments
 rbac
 rebase
@@ -346,6 +368,7 @@ repo
 repo's
 resourceNames
 rh
+rhcl
 rhel
 rhoai
 rhpds
@@ -387,6 +410,7 @@ truly
 trustyai
 txt
 un
+unmanaged
 url
 vLLM
 vSphere
@@ -395,6 +419,7 @@ vscode
 vsphere
 wordlist
 workspaces
+wva
 xlarge
 yaml
 yq
