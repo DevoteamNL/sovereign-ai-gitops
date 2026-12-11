@@ -12,10 +12,13 @@ spec:
               name: user-workload-monitoring
               path: components/cluster-configs/user-workload-monitoring/overlays/default
           # Platform-only for now (no AI workload). Add tenants here when ready:
-          - cluster: local
-            url: https://kubernetes.default.svc
-            values:
-              name: sovereign-ai-rag
-              path: tenants/sovereign-ai-rag
-        # - name: rh-research
-        #   path: tenants/rh-research
+          # - cluster: local
+          #   url: https://kubernetes.default.svc
+          #   values:
+          #     name: sovereign-ai-rag
+          #     path: tenants/sovereign-ai-rag
+          # - cluster: local
+          #   url: https://kubernetes.default.svc
+          #   values:
+          #     name: rh-research
+          #     path: tenants/rh-research
