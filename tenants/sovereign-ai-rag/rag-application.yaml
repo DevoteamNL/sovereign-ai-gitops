@@ -14,7 +14,7 @@ spec:
   project: cluster-config
   source:
     repoURL: https://github.com/DevoteamNL/sovereign-ai-rag.git
-    targetRevision: main
+    targetRevision: chore/sync-upstream-v0.2.47
     path: deploy/helm/rag
     helm:
       valuesObject:
